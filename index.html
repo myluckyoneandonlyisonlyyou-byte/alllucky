@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>我的专属CP文字游戏</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        /* 手机端容器：铺满整个屏幕 */
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            transition: background-image 0.4s ease-in-out;
+        }
+        
+        /* 手机端角色立绘 */
+        #character-layer {
+            position: absolute;
+            bottom: 22vh; /* 距离底部留出对话框的位置 */
+            left: 50%;
+            transform: translateX(-50%);
+            height: 55vh; /* 立绘占据屏幕高度的 55% */
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 1;
+        }
+        #character-layer img {
+            max-height: 100%;
+            max-width: 90%;
+            object-fit: contain;
+            filter: drop-shadow(0 5px 15px rgba(0,0,0,0.3));
+        }
+
+        /* 手机端选项按钮区域 */
+        #choices-container {
+            position: absolute;
+            top: 35%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            width: 85%;
+            z-index: 10;
+        }
+        .choice-btn {
+            padding: 14px 20px;
+            background: rgba(255, 255, 255, 0.92);
+            color: #2c3e50;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 20px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
+            backdrop-filter: blur(8px);
+        }
+        .choice-btn:active {
+            background: #ff758c;
+            color: #fff;
+            transform: scale(0.98);
+        }
+
+        /* 手机端对话框 */
+        #dialogue-box {
+            position: relative;
+            z-index: 5;
+            margin: 12px;
+            margin-bottom: calc(12px + env(safe-area-inset-bottom)); /* 适配 iPhone 底部黑条 */
+            height: 22vh; /* 占据屏幕高度的 22% */
+            background: rgba(15, 15, 25, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 14px 16px;
+            color: #fff;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+        }
+        #speaker-name {
+            font-size: 1rem;
+            font-weight: bold;
+            color: #ff8a94;
+            margin-bottom: 6px;
+        }
+        #dialogue-text {
+            font-size: 0.92rem;
+            line-height: 1.5;
+            color: #e6e6e6;
+            overflow-y: auto;
+        }
+        .click-hint {
+            position: absolute;
+            bottom: 8px;
+            right: 12px;
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.4);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="character-layer">
+        <img id="char-img" src="" alt="" style="display: none;">
+    </div>
+
+    <div id="choices-container"></div>
+
+    <div id="dialogue-box" onclick="nextScene()">
+        <div id="speaker-name">加载中...</div>
+        <div id="dialogue-text">点击屏幕开始游戏</div>
+        <div class="click-hint">点击继续 ▾</div>
+    </div>
+</div>
+
+<script>
+    // 剧本数据（同样可以随时替换图片链接和文字）
+    const storyData = {
+        start: {
+            speaker: "旁白",
+            text: "夏夜的微风吹过，公园的灯光点缀着静谧的四周...",
+            bg: "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800",
+            char: "",
+            next: "meet_cp"
+        },
+        meet_cp: {
+            speaker: "TA",
+            text: "你终于来了！我还以为你今晚不打算过来了呢。（TA笑着向你挥挥手）",
+            bg: "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800",
+            char: "https://api.iconify.design/noto:person-standing.svg",
+            next: "cp_question"
+        },
+        cp_question: {
+            speaker: "TA",
+            text: "其实……今晚约你出来，是有件事想亲口问你。",
+            bg: "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800",
+            char: "https://api.iconify.design/noto:flushed-face.svg",
+            choices: [
+                { text: "“巧了，我也有话想对你说。”", target: "sweet_branch" },
+                { text: "“怎么了？干嘛突然这么严肃。”", target: "shy_branch" }
+            ]
+        },
+        sweet_branch: {
+            speaker: "TA",
+            text: "真的吗？！那……我们这算不算心有灵犀？（TA轻轻拉住了你的手）",
+            bg: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800",
+            char: "https://api.iconify.design/noto:smiling-face-with-heart-eyes.svg",
+            next: "ending_sweet"
+        },
+        shy_branch: {
+            speaker: "TA",
+            text: "因为……我有点紧张嘛！不过看到你之后就不怕了。",
+            bg: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800",
+            char: "https://api.iconify.design/noto:grinning-face-with-big-eyes.svg",
+            next: "ending_sweet"
+        },
+        ending_sweet: {
+            speaker: "系统",
+            text: "【HAPPY ENDing】今夜的星空下，属于你们的故事才刚刚开始...",
+            bg: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800",
+            char: "",
+            next: null
+        }
+    };
+
+    let currentSceneId = "start";
+
+    function renderScene(sceneId) {
+        currentSceneId = sceneId;
+        const scene = storyData[sceneId];
+        if (!scene) return;
+
+        document.getElementById("speaker-name").innerText = scene.speaker;
+        document.getElementById("dialogue-text").innerText = scene.text;
+
+        if (scene.bg) {
+            document.getElementById("game-container").style.backgroundImage = `url('${scene.bg}')`;
+        }
+
+        const charImg = document.getElementById("char-img");
+        if (scene.char) {
+            charImg.src = scene.char;
+            charImg.style.display = "block";
+        } else {
+            charImg.style.display = "none";
+        }
+
+        const choicesContainer = document.getElementById("choices-container");
+        choicesContainer.innerHTML = "";
+
+        if (scene.choices && scene.choices.length > 0) {
+            scene.choices.forEach(choice => {
+                const btn = document.createElement("button");
+                btn.className = "choice-btn";
+                btn.innerText = choice.text;
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    renderScene(choice.target);
+                };
+                choicesContainer.appendChild(btn);
+            });
+        }
+    }
+
+    function nextScene() {
+        const scene = storyData[currentSceneId];
+        if (scene.choices && scene.choices.length > 0) return;
+        
+        if (scene.next) {
+            renderScene(scene.next);
+        } else {
+            alert("剧情结束！点击确定重新开始。");
+            renderScene("start");
+        }
+    }
+
+    renderScene("start");
+</script>
+
+</body>
+</html>
